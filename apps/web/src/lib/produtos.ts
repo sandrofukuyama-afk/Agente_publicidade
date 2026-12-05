@@ -1,7 +1,7 @@
 import "server-only";
 import { connection } from "next/server";
 import { asc, desc, eq, inArray } from "drizzle-orm";
-import { ativos, db, marcas, pacotes, produtos } from "@agente/db";
+import { ativos, db, marcas, pacotes, pecas, produtos, tarefas } from "@agente/db";
 import { exigirDono } from "./auth";
 import { linksAssinados } from "./arquivos";
 
@@ -63,10 +63,22 @@ export async function obterProduto(id: string) {
     db.select().from(pacotes).where(eq(pacotes.produtoId, id)).orderBy(desc(pacotes.criadoEm)),
   ]);
   const links = await linksAssinados(fotos.map((f) => f.caminho));
+  const pacote = pacs[0];
+  const [listaTarefas, listaPecas] = pacote
+    ? await Promise.all([
+        db
+          .select({ tipo: tarefas.tipo, status: tarefas.status, erro: tarefas.erro, custo: tarefas.custo, tentativas: tarefas.tentativas })
+          .from(tarefas)
+          .where(eq(tarefas.pacoteId, pacote.id)),
+        db.select().from(pecas).where(eq(pecas.pacoteId, pacote.id)).orderBy(asc(pecas.angulo), asc(pecas.rede), asc(pecas.formato)),
+      ])
+    : [[], []];
   return {
     ...p.produto,
     marca: p.marca,
     fotos: fotos.map((f) => ({ id: f.id, url: links.get(f.caminho) ?? null })),
-    pacotes: pacs,
+    pacote: pacote ?? null,
+    tarefas: listaTarefas,
+    pecas: listaPecas,
   };
 }

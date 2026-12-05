@@ -1,9 +1,11 @@
 "use server";
 
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
-import { ativos, db, marcas, pacotes, produtos } from "@agente/db";
+import { ativos, db, marcas, pacotes, produtos, tarefas } from "@agente/db";
 import { exigirDono } from "./auth";
+import { processarPacote, tarefasIniciais } from "./producao/motor";
 
 export type EstadoProduto = { erro?: string } | undefined;
 
@@ -39,7 +41,7 @@ export async function enviarProduto(_: EstadoProduto, f: FormData): Promise<Esta
   const [marca] = await db.select({ id: marcas.id }).from(marcas).where(eq(marcas.id, marcaId));
   if (!marca) return { erro: "Marca não encontrada." };
 
-  await db.transaction(async (tx) => {
+  const pacoteId = await db.transaction(async (tx) => {
     await tx.insert(produtos).values({
       id,
       marcaId,
@@ -60,8 +62,16 @@ export async function enviarProduto(_: EstadoProduto, f: FormData): Promise<Esta
         produtoId: id,
       })),
     );
-    await tx.insert(pacotes).values({ produtoId: id, etapaAtual: "aguardando produção" });
+    const [pacote] = await tx
+      .insert(pacotes)
+      .values({ produtoId: id, etapaAtual: "aguardando produção" })
+      .returning({ id: pacotes.id });
+    await tx.insert(tarefas).values(tarefasIniciais(pacote.id));
+    return pacote.id;
   });
+
+  // A produção roda depois que a resposta é enviada; a tela acompanha o andamento.
+  after(() => processarPacote(pacoteId));
 
   redirect(`/produtos/${id}`);
 }

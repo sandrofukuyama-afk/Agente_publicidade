@@ -5,6 +5,8 @@ import { FormProduto } from "@/components/FormProduto";
 import { opcoesMarcas } from "@/lib/marcas";
 
 export const metadata: Metadata = { title: "Enviar produto · Agente Publicidade" };
+// A produção começa em segundo plano logo após o envio.
+export const maxDuration = 300;
 
 export default function NovoProduto() {
   return (
