@@ -60,7 +60,7 @@ async function montarBriefing(pacoteId: string) {
     },
     produto: {
       nome: produto.nome,
-      descricao: produto.descricao,
+      descricao: produto.descricao ?? "",
       oferta: produto.oferta,
       chamada: produto.chamada,
       observacao: produto.observacao,

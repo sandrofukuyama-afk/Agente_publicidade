@@ -25,11 +25,12 @@ export const marcas = pgTable("marcas", {
 /** Produto enviado pelo usuário: fotos + descrição. */
 export const produtos = pgTable("produtos", {
   id: id(),
-  marcaId: uuid("marca_id")
-    .notNull()
-    .references(() => marcas.id, { onDelete: "cascade" }),
+  /** Opcional desde o fluxo simples (só fotos + pedido). */
+  marcaId: uuid("marca_id").references(() => marcas.id, { onDelete: "cascade" }),
   nome: text("nome"),
-  descricao: text("descricao").notNull(),
+  descricao: text("descricao"),
+  /** O que o usuário escreveu sobre o produto (preço, desconto, observações). */
+  pedido: text("pedido"),
   oferta: text("oferta"),
   chamada: text("chamada"),
   observacao: text("observacao"),
@@ -47,6 +48,8 @@ export const pacotes = pgTable("pacotes", {
     .notNull()
     .references(() => produtos.id, { onDelete: "cascade" }),
   status: text("status", { enum: statusPacote }).notNull().default("na_fila"),
+  /** Título curto para a lista; os textos completos ficam nos arquivos do Zima. */
+  titulo: text("titulo"),
   etapaAtual: text("etapa_atual"),
   /** Resultado do agente Estrategista (conceito + ângulos de venda). */
   estrategia: jsonb("estrategia").$type<Record<string, unknown>>(),
@@ -121,4 +124,11 @@ export const tarefas = pgTable("tarefas", {
   criadoEm: criadoEm(),
   iniciadoEm: momento("iniciado_em"),
   concluidoEm: momento("concluido_em"),
+});
+
+/** Configurações do app (chaves das IAs, endereço e estado do produtor no Zima). */
+export const configuracoes = pgTable("configuracoes", {
+  chave: text("chave").primaryKey(),
+  valor: text("valor").notNull(),
+  atualizadoEm: momento("atualizado_em").notNull().defaultNow(),
 });

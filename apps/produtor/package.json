@@ -1,0 +1,31 @@
+{
+  "name": "@agente/produtor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Produtor do Agente Publicidade: roda no ZimaCube, pega pedidos da fila, gera tudo e guarda os arquivos no RAID.",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "dev": "tsx watch src/index.ts",
+    "check": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@agente/db": "*",
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@fal-ai/client": "^1.11.0",
+    "@supabase/supabase-js": "^2.120.0",
+    "drizzle-orm": "^0.45.4",
+    "pdf-lib": "^1.17.1",
+    "satori": "^0.64.3",
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.15",
+    "zod": "^4.6.7"
+  }
+}
