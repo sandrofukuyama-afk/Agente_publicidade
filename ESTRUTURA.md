@@ -23,9 +23,9 @@ Ele funciona como uma agência de publicidade no piloto automático: analisa o p
 | # | Decisão | Consequência |
 |---|---|---|
 | 1 | **Uso pessoal** (não é SaaS) | Um usuário, login simples, sem planos/cobrança. "Clientes" = marcas que você atende |
-| 2 | **Roda no seu servidor** (ZimaCube) | App leve; IAs via serviços online (sem GPU) — ver seção 7 |
+| 2 | **Nuvem: GitHub → Vercel + Supabase** (trocado em 2026-12-05; antes era o ZimaCube) | Sem manutenção de servidor; custo mensal fixo — ver seção 7 |
 | 3 | **IAs com equilíbrio custo/qualidade** | Claude, fal.ai, ElevenLabs — ver seção 6 |
-| 4 | **Acesso pelo celular fora de casa** | Rede privada ZeroTier do ZimaOS; tela feita primeiro para celular — ver seção 8 |
+| 4 | **Acesso pelo celular fora de casa** | Endereço https da Vercel; tela feita primeiro para celular — ver seção 8 |
 | 5 | **Envia fotos + descrição → app faz tudo** | Fluxo automático, sem etapas de aprovação no meio |
 | 6 | **Entrega o pacote pronto** (não publica sozinho) | Você baixa ou compartilha direto do celular para o app da rede social |
 | 7 | **Foco inicial: Facebook, Instagram e TikTok** | Panfletos e vídeo para TV entram em fases posteriores, usando o mesmo envio de produto |
@@ -105,7 +105,7 @@ Critério escolhido: **equilíbrio entre custo e qualidade**.
 | **Voz** | Locução | **ElevenLabs** | Melhor locução em português do Brasil a custo acessível |
 | **Transcrição** | Descrição enviada por áudio | Serviço de transcrição via API (a definir) | — |
 | **Música** | Trilhas | **Banco de trilhas livres de direitos** | Custo zero, sem risco de direitos autorais |
-| **Montagem** | Juntar foto + texto + logo; montar vídeo | Templates HTML/CSS → imagem; Remotion + FFmpeg → vídeo | Roda no servidor, custo zero |
+| **Montagem** | Juntar foto + texto + logo; montar vídeo | Templates renderizados na Vercel → imagem; vídeo: serviço de render a decidir na Fase 3 | Imagem sem custo extra; vídeo cobrado por render ou feito no ZimaCube |
 
 > Os modelos exatos ficam numa configuração, não fixos no código, para trocar quando surgir um melhor ou mais barato. Preços conferidos na implementação.
 
@@ -116,72 +116,61 @@ Critério escolhido: **equilíbrio entre custo e qualidade**.
 3. **Final caprichado**: só as escolhidas são geradas no modelo premium e em resolução cheia
 4. **Antes de começar**, mostra o custo estimado do pacote; registra o custo real; respeita o **limite mensal** que você definir
 
-## 7. Arquitetura técnica
+## 7. Arquitetura técnica (nuvem)
+
+Decidido em 2026-12-05: **GitHub → Vercel + Supabase** (substitui o plano de rodar no ZimaCube).
 
 ```
-┌────────────────────────────────┐
-│ Interface web (Next.js, PWA)   │  feita primeiro para celular; instalável na tela inicial
-└───────────────┬────────────────┘
-                │
-┌───────────────▼────────────────┐
-│ Backend + orquestrador         │  recebe o produto e conduz a linha de produção
-└───────┬───────────────┬────────┘
-        │               │
-┌───────▼──────┐ ┌──────▼────────────────────┐
-│ SQLite       │ │ Worker (segundo plano)    │  uma geração pesada por vez;
-│ (dados+fila) │ │ chama IAs, monta peças    │  manda notificação ao terminar
-└──────────────┘ └──────┬────────────────────┘
-                        │
-               ┌────────▼────────┐
-               │ Arquivos no RAID │  fotos, vídeos, pacotes
-               └─────────────────┘
+ GitHub (código)  ──push──►  Vercel (app + linha de produção)
+                                   │
+                    ┌──────────────┼───────────────────┐
+                    ▼              ▼                   ▼
+             Supabase Postgres  Supabase Storage   Supabase Auth
+             (dados + fila)     (fotos, vídeos)    (login)
+                                   ▲
+                    IAs na nuvem: Claude · fal.ai · ElevenLabs
 ```
 
-- **Linguagem**: TypeScript em tudo
-- **Banco e fila**: SQLite (leve, ideal para um usuário)
-- **Montagem**: Playwright (templates HTML → PNG), Remotion + FFmpeg (vídeo)
-- **Implantação**: um container Docker, instalado como app personalizado do ZimaOS
-
-### Servidor (verificado em 2026-12-05)
-
-| Recurso | Valor | Impacto |
+| Peça | Serviço | Detalhe |
 |---|---|---|
-| Máquina | ZimaCube / ZimaOS | Instalação via app personalizado (Docker) |
-| CPU | 4 núcleos | Montar um vídeo leva alguns minutos |
-| RAM | 7,7 GB (≈2,4 GB livres) | App enxuto, um processamento pesado por vez |
-| GPU | Nenhuma | **Toda IA via serviços online** |
-| Disco | RAID com 9,2 TB livres | Espaço de sobra |
+| Código | **GitHub** (repositório privado) | Cada push publica uma nova versão automaticamente |
+| App e servidor | **Vercel** (Next.js) | Endereço https, funciona em qualquer lugar |
+| Banco de dados | **Supabase Postgres** (projeto "Agente Publicidade", Tóquio) | Acessado só pelo servidor, via Drizzle; RLS ligado sem políticas bloqueia acesso público |
+| Arquivos | **Supabase Storage** | Fotos originais, imagens e vídeos gerados |
+| Login | **Supabase Auth** | Um usuário (você) |
+| Linha de produção | Funções da Vercel em etapas (fila no Postgres) | Cada etapa é curta: as IAs trabalham na nuvem delas e avisam quando terminam |
+| Montagem de imagens | Templates renderizados na Vercel | Sem servidor próprio |
+| Montagem de vídeos | **A decidir na Fase 3**: serviço na nuvem (Creatomate/Shotstack/Remotion Lambda) ou ZimaCube como "montador" | A Vercel não serve para render longo de vídeo |
+
+**Custos fixos estimados**: Supabase US$ 10/mês (projeto) · Vercel Pro ~US$ 20/mês se for uso comercial · mais o consumo das IAs.
 
 **Tempo estimado de um pacote completo**: ordem de 10 a 30 minutos (os vídeos são a parte mais demorada). Por isso a notificação no celular.
 
 ## 8. Acesso pelo celular
 
-- **Rede**: o ZimaOS já tem uma rede privada ZeroTier ativa (interface `zt…`, IP 172.30.0.1). O celular entra nessa rede (app Zima ou ZeroTier) e acessa o app de qualquer lugar — **nenhuma porta aberta para a internet**. Alternativa: Tailscale.
-- **PWA**: ícone na tela inicial, sem loja de apps
+- **Endereço https da Vercel**: abre de qualquer lugar, sem VPN
+- **PWA**: ícone na tela inicial, sem loja de apps (exige https — a Vercel já fornece)
 - **Notificações**: aviso quando o pacote fica pronto
-- **Login obrigatório** (senha + sessão longa no celular)
+- **Login obrigatório** (Supabase Auth, sessão longa no celular)
 
 ## 9. Estrutura de pastas
 
 ```
 Agente_Publicidade/
 ├── apps/
-│   ├── web/                 # interface (Next.js, PWA) + backend
-│   └── worker/              # linha de produção em segundo plano
+│   └── web/                 # interface (Next.js, PWA) + backend + etapas da produção
 ├── packages/
+│   ├── db/                  # schema Postgres (Drizzle) + migrações
 │   ├── pipeline/            # orquestra as etapas: análise → ... → entrega
 │   ├── agents/              # Analista, Estrategista, Redator, Diretor de Arte, Produtor, Revisor
 │   ├── generators/          # conectores: Claude, fal.ai, ElevenLabs, transcrição
 │   ├── renderers/
 │   │   ├── social/          # templates feed, stories, carrossel
-│   │   ├── video/           # templates Reels/TikTok (Remotion)
+│   │   ├── video/           # templates Reels/TikTok
 │   │   ├── print/           # (fase futura) panfletos
 │   │   └── tv/              # (fase futura) vídeo para TV
 │   ├── specs/               # tamanhos e regras de cada rede
-│   ├── db/                  # schema SQLite
 │   └── shared/              # tipos e utilitários
-├── storage/                 # arquivos gerados (no RAID)
-├── Dockerfile
 └── ESTRUTURA.md
 ```
 
@@ -211,13 +200,13 @@ Objetivo: enviar um produto pelo celular e receber estratégia, legendas, hashta
 
 | Passo | O que é feito | Como testar |
 |---|---|---|
-| **0. Preparação** ✅ | Projeto Next.js + TypeScript, banco SQLite, controle de versão (git), arquivo de configuração com as chaves | App abre no navegador do servidor |
-| **1. Login** | Senha única, sessão longa | Entrar pelo celular |
+| **0. Preparação** ✅ | Projeto Next.js + TypeScript, banco Supabase Postgres, git, GitHub, Vercel, arquivo de configuração | App abre no endereço da Vercel |
+| **1. Login** | Supabase Auth, um usuário, sessão longa | Entrar pelo celular |
 | **2. Marcas** | Cadastro: nome, logo, cores, fontes, tom de voz, contato | Cadastrar a primeira marca |
 | **3. Envio do produto** | Tela de fotos (câmera/galeria) + descrição + oferta + contato | Enviar um produto real |
-| **4. Linha de produção** | Worker em segundo plano + fila no SQLite + tela de andamento | Ver as etapas avançando |
+| **4. Linha de produção** | Etapas em segundo plano na Vercel + fila no Postgres + tela de andamento | Ver as etapas avançando |
 | **5. Agentes de texto** | Analista (lê as fotos) → Estrategista (3 ângulos) → Redator (textos por rede) → Revisor | Conferir a qualidade dos textos |
 | **6. Tela do pacote** | Textos organizados por rede, botão "copiar", refazer com comentário, custo do pacote | Copiar uma legenda e colar no Instagram |
-| **7. Instalação no ZimaCube** | Container Docker como app do ZimaOS, acesso pela rede ZeroTier, ícone no celular | Usar fora de casa |
+| **7. App no celular** | PWA instalável, notificações de pacote pronto | Usar fora de casa |
 
 **Você precisa providenciar:** uma chave da API da Anthropic (console.anthropic.com), com crédito. As chaves do fal.ai e ElevenLabs só entram nas Fases 2 e 3.

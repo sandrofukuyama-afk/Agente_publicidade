@@ -1,26 +1,20 @@
-import { sql } from "drizzle-orm";
-import { integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { doublePrecision, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
-const id = () =>
-  text("id")
-    .primaryKey()
-    .$defaultFn(() => crypto.randomUUID());
+const id = () => uuid("id").primaryKey().defaultRandom();
 
-const criadoEm = () =>
-  integer("criado_em", { mode: "timestamp" })
-    .notNull()
-    .default(sql`(unixepoch())`);
+const momento = (nome: string) => timestamp(nome, { withTimezone: true });
+const criadoEm = () => momento("criado_em").notNull().defaultNow();
 
 /** Marca atendida: identidade visual e tom de voz usados em todo pacote. */
-export const marcas = sqliteTable("marcas", {
+export const marcas = pgTable("marcas", {
   id: id(),
   nome: text("nome").notNull(),
-  logoAtivoId: text("logo_ativo_id"),
-  cores: text("cores", { mode: "json" }).$type<string[]>().notNull().default([]),
-  fontes: text("fontes", { mode: "json" }).$type<string[]>().notNull().default([]),
+  logoAtivoId: uuid("logo_ativo_id"),
+  cores: jsonb("cores").$type<string[]>().notNull().default([]),
+  fontes: jsonb("fontes").$type<string[]>().notNull().default([]),
   tomDeVoz: text("tom_de_voz"),
   publicoAlvo: text("publico_alvo"),
-  contato: text("contato", { mode: "json" })
+  contato: jsonb("contato")
     .$type<{ whatsapp?: string; site?: string; instagram?: string; endereco?: string }>()
     .notNull()
     .default({}),
@@ -29,9 +23,9 @@ export const marcas = sqliteTable("marcas", {
 });
 
 /** Produto enviado pelo usuário: fotos + descrição. */
-export const produtos = sqliteTable("produtos", {
+export const produtos = pgTable("produtos", {
   id: id(),
-  marcaId: text("marca_id")
+  marcaId: uuid("marca_id")
     .notNull()
     .references(() => marcas.id, { onDelete: "cascade" }),
   nome: text("nome"),
@@ -40,35 +34,35 @@ export const produtos = sqliteTable("produtos", {
   chamada: text("chamada"),
   observacao: text("observacao"),
   /** Resultado do agente Analista (produto, benefícios, público, categoria). */
-  analise: text("analise", { mode: "json" }).$type<Record<string, unknown>>(),
+  analise: jsonb("analise").$type<Record<string, unknown>>(),
   criadoEm: criadoEm(),
 });
 
 export const statusPacote = ["na_fila", "produzindo", "pronto", "erro"] as const;
 
 /** Uma produção completa para um produto. */
-export const pacotes = sqliteTable("pacotes", {
+export const pacotes = pgTable("pacotes", {
   id: id(),
-  produtoId: text("produto_id")
+  produtoId: uuid("produto_id")
     .notNull()
     .references(() => produtos.id, { onDelete: "cascade" }),
   status: text("status", { enum: statusPacote }).notNull().default("na_fila"),
   etapaAtual: text("etapa_atual"),
   /** Resultado do agente Estrategista (conceito + ângulos de venda). */
-  estrategia: text("estrategia", { mode: "json" }).$type<Record<string, unknown>>(),
-  custoEstimado: real("custo_estimado"),
-  custoReal: real("custo_real").notNull().default(0),
+  estrategia: jsonb("estrategia").$type<Record<string, unknown>>(),
+  custoEstimado: doublePrecision("custo_estimado"),
+  custoReal: doublePrecision("custo_real").notNull().default(0),
   erro: text("erro"),
   criadoEm: criadoEm(),
-  concluidoEm: integer("concluido_em", { mode: "timestamp" }),
+  concluidoEm: momento("concluido_em"),
 });
 
 export const redes = ["instagram", "facebook", "tiktok", "todas"] as const;
 
 /** Uma peça do pacote (post, story, vídeo, legenda...). */
-export const pecas = sqliteTable("pecas", {
+export const pecas = pgTable("pecas", {
   id: id(),
-  pacoteId: text("pacote_id")
+  pacoteId: uuid("pacote_id")
     .notNull()
     .references(() => pacotes.id, { onDelete: "cascade" }),
   rede: text("rede", { enum: redes }).notNull(),
@@ -77,9 +71,9 @@ export const pecas = sqliteTable("pecas", {
   angulo: text("angulo"),
   titulo: text("titulo"),
   legenda: text("legenda"),
-  hashtags: text("hashtags", { mode: "json" }).$type<string[]>().notNull().default([]),
+  hashtags: jsonb("hashtags").$type<string[]>().notNull().default([]),
   roteiro: text("roteiro"),
-  ativoId: text("ativo_id"),
+  ativoId: uuid("ativo_id"),
   versao: integer("versao").notNull().default(1),
   comentarioRefazer: text("comentario_refazer"),
   criadoEm: criadoEm(),
@@ -96,35 +90,35 @@ export const tiposAtivo = [
   "outro",
 ] as const;
 
-/** Qualquer arquivo guardado em storage/. */
-export const ativos = sqliteTable("ativos", {
+/** Qualquer arquivo guardado no Supabase Storage. */
+export const ativos = pgTable("ativos", {
   id: id(),
   tipo: text("tipo", { enum: tiposAtivo }).notNull(),
-  /** Caminho relativo à pasta storage/. */
+  /** Caminho do arquivo no Supabase Storage (bucket/caminho). */
   caminho: text("caminho").notNull(),
   mime: text("mime").notNull(),
   bytes: integer("bytes"),
   largura: integer("largura"),
   altura: integer("altura"),
-  marcaId: text("marca_id").references(() => marcas.id, { onDelete: "set null" }),
-  produtoId: text("produto_id").references(() => produtos.id, { onDelete: "cascade" }),
+  marcaId: uuid("marca_id").references(() => marcas.id, { onDelete: "set null" }),
+  produtoId: uuid("produto_id").references(() => produtos.id, { onDelete: "cascade" }),
   criadoEm: criadoEm(),
 });
 
 export const statusTarefa = ["pendente", "executando", "concluida", "falhou"] as const;
 
 /** Fila de trabalho: cada chamada de IA ou montagem. */
-export const tarefas = sqliteTable("tarefas", {
+export const tarefas = pgTable("tarefas", {
   id: id(),
-  pacoteId: text("pacote_id").references(() => pacotes.id, { onDelete: "cascade" }),
+  pacoteId: uuid("pacote_id").references(() => pacotes.id, { onDelete: "cascade" }),
   tipo: text("tipo").notNull(),
   status: text("status", { enum: statusTarefa }).notNull().default("pendente"),
-  entrada: text("entrada", { mode: "json" }).$type<Record<string, unknown>>(),
-  saida: text("saida", { mode: "json" }).$type<Record<string, unknown>>(),
+  entrada: jsonb("entrada").$type<Record<string, unknown>>(),
+  saida: jsonb("saida").$type<Record<string, unknown>>(),
   tentativas: integer("tentativas").notNull().default(0),
-  custo: real("custo").notNull().default(0),
+  custo: doublePrecision("custo").notNull().default(0),
   erro: text("erro"),
   criadoEm: criadoEm(),
-  iniciadoEm: integer("iniciado_em", { mode: "timestamp" }),
-  concluidoEm: integer("concluido_em", { mode: "timestamp" }),
+  iniciadoEm: momento("iniciado_em"),
+  concluidoEm: momento("concluido_em"),
 });

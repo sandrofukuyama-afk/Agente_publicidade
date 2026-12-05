@@ -12,10 +12,7 @@ next-env.d.ts
 apps/*/.env
 packages/*/.env
 
-# dados locais
-data/
-storage/*
-!storage/.gitkeep
 
 .DS_Store
 npm-debug.log*
+.vercel
