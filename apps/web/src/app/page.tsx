@@ -1,11 +1,15 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { resumoGeral } from "@/lib/dados";
 
 export default function Inicio() {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-10">
       <header>
-        <h1 className="text-2xl font-semibold">Agente Publicidade</h1>
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-semibold">Agente Publicidade</h1>
+          <Link href="/conta" className="text-sm underline opacity-70">Conta</Link>
+        </div>
         <p className="text-sm opacity-70">
           Envie as fotos do produto e uma descrição. O resto é com a gente.
         </p>
@@ -16,7 +20,7 @@ export default function Inicio() {
       </Suspense>
 
       <p className="rounded-lg border border-current/15 p-4 text-sm opacity-70">
-        Fase 1 em construção: login, marcas e envio de produto vêm nos próximos passos.
+        Fase 1 em construção: marcas e envio de produto vêm nos próximos passos.
       </p>
     </main>
   );
