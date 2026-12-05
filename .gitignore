@@ -1,0 +1,21 @@
+node_modules/
+.next/
+out/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# configuração com chaves
+.env
+.env.*
+!.env.example
+apps/*/.env
+packages/*/.env
+
+# dados locais
+data/
+storage/*
+!storage/.gitkeep
+
+.DS_Store
+npm-debug.log*

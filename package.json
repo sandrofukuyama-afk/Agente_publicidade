@@ -1,0 +1,15 @@
+{
+  "name": "agente-publicidade",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Agência de publicidade automática: fotos do produto + descrição → pacote de anúncios",
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "npm run dev -w @agente/web",
+    "build": "npm run build -w @agente/web",
+    "start": "npm run start -w @agente/web",
+    "db:push": "npm run push -w @agente/db",
+    "db:studio": "npm run studio -w @agente/db"
+  },
+  "engines": { "node": ">=22" }
+}
