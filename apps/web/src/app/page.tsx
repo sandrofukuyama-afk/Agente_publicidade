@@ -20,13 +20,19 @@ export default function Inicio() {
       </Suspense>
 
       <nav className="flex flex-col gap-3">
+        <Link href="/produtos/novo" className="rounded-lg bg-foreground px-4 py-4 text-center font-medium text-background">
+          📷 Enviar produto
+        </Link>
+        <Link href="/produtos" className="rounded-lg border border-current/15 p-4 font-medium">
+          Produtos <span className="text-sm font-normal opacity-60">— enviados e andamento dos pacotes</span>
+        </Link>
         <Link href="/marcas" className="rounded-lg border border-current/15 p-4 font-medium">
           Marcas <span className="text-sm font-normal opacity-60">— cadastro de logo, cores e tom de voz</span>
         </Link>
       </nav>
 
       <p className="rounded-lg border border-current/15 p-4 text-sm opacity-70">
-        Fase 1 em construção: envio de produto vem no próximo passo.
+        Fase 1 em construção: a produção automática dos anúncios vem nos próximos passos.
       </p>
     </main>
   );

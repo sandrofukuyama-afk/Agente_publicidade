@@ -3,20 +3,10 @@ import { connection } from "next/server";
 import { asc, eq, inArray } from "drizzle-orm";
 import { ativos, db, marcas } from "@agente/db";
 import { exigirDono } from "./auth";
-import { supabaseServidor } from "./supabase/server";
-
-export const BUCKET = "arquivos";
+import { linksAssinados } from "./arquivos";
 
 export type Marca = typeof marcas.$inferSelect;
 export type MarcaComLogo = Marca & { logoUrl: string | null };
-
-/** Gera links temporários (1 h) para arquivos privados do Storage. */
-async function linksAssinados(caminhos: string[]) {
-  if (caminhos.length === 0) return new Map<string, string>();
-  const supabase = await supabaseServidor();
-  const { data } = await supabase.storage.from(BUCKET).createSignedUrls(caminhos, 3600);
-  return new Map((data ?? []).filter((d) => d.signedUrl && d.path).map((d) => [d.path!, d.signedUrl]));
-}
 
 async function comLogos(lista: Marca[]): Promise<MarcaComLogo[]> {
   const ids = lista.map((m) => m.logoAtivoId).filter((x): x is string => !!x);
@@ -46,4 +36,11 @@ export async function obterMarca(id: string) {
   if (!m) return null;
   const [comLogo] = await comLogos([m]);
   return comLogo;
+}
+
+/** Lista curta para escolher a marca no envio de produto. */
+export async function opcoesMarcas() {
+  await connection();
+  await exigirDono();
+  return db.select({ id: marcas.id, nome: marcas.nome }).from(marcas).orderBy(asc(marcas.nome));
 }

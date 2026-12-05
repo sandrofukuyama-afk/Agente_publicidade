@@ -5,7 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { ativos, db, marcas } from "@agente/db";
 import { exigirDono } from "./auth";
 import { supabaseServidor } from "./supabase/server";
-import { BUCKET } from "./marcas";
+import { BUCKET } from "./arquivos";
 
 export type EstadoMarca = { erro?: string } | undefined;
 
