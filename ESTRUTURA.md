@@ -202,7 +202,7 @@ Objetivo: enviar um produto pelo celular e receber estratégia, legendas, hashta
 |---|---|---|
 | **0. Preparação** ✅ | Projeto Next.js + TypeScript, banco Supabase Postgres, git, GitHub, Vercel, arquivo de configuração | App abre no endereço da Vercel |
 | **1. Login** ✅ | Supabase Auth, um usuário, sessão longa | Entrar pelo celular |
-| **2. Marcas** | Cadastro: nome, logo, cores, fontes, tom de voz, contato | Cadastrar a primeira marca |
+| **2. Marcas** ✅ | Cadastro: nome, logo, cores, fontes, tom de voz, contato | Cadastrar a primeira marca |
 | **3. Envio do produto** | Tela de fotos (câmera/galeria) + descrição + oferta + contato | Enviar um produto real |
 | **4. Linha de produção** | Etapas em segundo plano na Vercel + fila no Postgres + tela de andamento | Ver as etapas avançando |
 | **5. Agentes de texto** | Analista (lê as fotos) → Estrategista (3 ângulos) → Redator (textos por rede) → Revisor | Conferir a qualidade dos textos |

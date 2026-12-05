@@ -19,8 +19,14 @@ export default function Inicio() {
         <Resumo />
       </Suspense>
 
+      <nav className="flex flex-col gap-3">
+        <Link href="/marcas" className="rounded-lg border border-current/15 p-4 font-medium">
+          Marcas <span className="text-sm font-normal opacity-60">— cadastro de logo, cores e tom de voz</span>
+        </Link>
+      </nav>
+
       <p className="rounded-lg border border-current/15 p-4 text-sm opacity-70">
-        Fase 1 em construção: marcas e envio de produto vêm nos próximos passos.
+        Fase 1 em construção: envio de produto vem no próximo passo.
       </p>
     </main>
   );
