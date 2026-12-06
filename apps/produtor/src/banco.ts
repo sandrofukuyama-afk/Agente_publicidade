@@ -1,3 +1,4 @@
+import "./config"; // carrega o .env antes de abrir a conexão com o banco
 import { eq, sql } from "drizzle-orm";
 import { configuracoes, db } from "@agente/db";
 

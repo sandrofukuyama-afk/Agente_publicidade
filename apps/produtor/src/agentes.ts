@@ -5,7 +5,7 @@ import { chamarClaude, pesquisarNaWeb } from "./claude";
 const REGRAS = `Você trabalha numa agência de publicidade que cria anúncios para redes sociais, TV, panfletos e sites.
 Regras que nunca podem ser quebradas:
 - Nunca invente características do produto. Use só o que está nas fotos, no pedido do cliente e na pesquisa.
-- Preço, desconto, condições e contato: use EXATAMENTE o que o cliente escreveu no pedido. Se ele não escreveu, deixe vazio (null). Nunca use preço da pesquisa como preço de venda.
+- Preço, desconto e condições: use EXATAMENTE o que o cliente escreveu no pedido. Se ele não escreveu, deixe vazio (null). Nunca use preço da pesquisa como preço de venda. Contato: o do pedido; se não houver, o contato padrão da loja, copiado exatamente.
 - Não prometa o que o anunciante não pode garantir.
 - Idioma dos anúncios: português do Brasil, a não ser que o pedido peça outro idioma.`;
 
@@ -100,7 +100,7 @@ export const SchemaCriacao = z.object({
   selos: z.array(z.string()).describe("Selos curtos só com o que o pedido garante (ex.: 'Garantia 3 meses', 'Entrega grátis')"),
   destaques: z.array(z.string()).describe("3 a 5 vantagens curtas (até 5 palavras cada)"),
   chamada: z.string().describe("Chamada para ação curta"),
-  contato: z.string().nullable().describe("Contato exatamente como no pedido (telefone, WhatsApp, loja). null se não houver"),
+  contato: z.string().nullable().describe("Contato exatamente como no pedido; se o pedido não tiver, o CONTATO PADRÃO DA LOJA exatamente. null só se não houver nenhum"),
   instagram: Rede,
   facebook: Rede,
   tiktok: Rede,
@@ -139,7 +139,12 @@ export const SchemaCriacao = z.object({
 });
 export type Criacao = z.infer<typeof SchemaCriacao>;
 
-export async function criar(analise: Analise, pesquisa: Pesquisa | null, pedido: string | null) {
+export async function criar(
+  analise: Analise,
+  pesquisa: Pesquisa | null,
+  pedido: string | null,
+  loja: { nome: string | null; contatoPadrao: string | null; site?: string | null; appUrl?: string | null } = { nome: null, contatoPadrao: null },
+) {
   return chamarClaude({
     schema: SchemaCriacao,
     esforco: "high",
@@ -153,6 +158,10 @@ Seu papel: DIRETOR DE CRIAÇÃO E REDATOR. Crie todos os textos da campanha a pa
 - Site: tom informativo, especificações da pesquisa (só as confirmadas).`,
     conteudo: [
       { type: "text", text: `PEDIDO DO CLIENTE: ${pedido || "(nada escrito)"}` },
+      {
+        type: "text",
+        text: `LOJA: ${loja.nome ?? "(sem nome)"}\nCONTATO PADRÃO DA LOJA (use em "contato", rodapé e legendas sempre que o pedido não trouxer outro contato; copie exatamente): ${loja.contatoPadrao ?? "(nenhum)"}\nSITE DA LOJA (cite no fim das legendas e no rodapé): ${loja.site ?? "(nenhum)"}\nAPP NA APPLE (mencione nas legendas: "Baixe nosso app na App Store"; o link vai como QR code nas artes): ${loja.appUrl ?? "(nenhum)"}`,
+      },
       { type: "text", text: `ANÁLISE DAS FOTOS:\n${JSON.stringify(analise, null, 2)}` },
       { type: "text", text: `PESQUISA NA INTERNET:\n${pesquisa ? JSON.stringify(pesquisa, null, 2) : "(sem resultados)"}` },
     ],
