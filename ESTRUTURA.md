@@ -1,6 +1,6 @@
 # Agente Publicidade — Estrutura do Aplicativo
 
-> Documento de planejamento. Nada foi implementado ainda.
+> Documento de referência — atualizado em 2026-12-06. O app está em produção (Vercel + Supabase + produtor no ZimaOS).
 
 ## 1. A ideia
 
@@ -28,7 +28,7 @@ Ele funciona como uma agência de publicidade no piloto automático: analisa o p
 | 4 | **Acesso pelo celular fora de casa** | Endereço https da Vercel; tela feita primeiro para celular — ver seção 8 |
 | 5 | **Envia fotos + descrição → app faz tudo** | Fluxo automático, sem etapas de aprovação no meio |
 | 6 | **Entrega o pacote pronto** (não publica sozinho) | Você baixa ou compartilha direto do celular para o app da rede social |
-| 7 | **Foco inicial: Facebook, Instagram e TikTok** | Panfletos e vídeo para TV entram em fases posteriores, usando o mesmo envio de produto |
+| 7 | **Foco inicial: Facebook, Instagram e TikTok** | Panfletos e vídeo para TV já funcionam desde 2026-12-06 |
 
 ## 2. O que você envia
 
@@ -116,35 +116,39 @@ Critério escolhido: **equilíbrio entre custo e qualidade**.
 3. **Final caprichado**: só as escolhidas são geradas no modelo premium e em resolução cheia
 4. **Antes de começar**, mostra o custo estimado do pacote; registra o custo real; respeita o **limite mensal** que você definir
 
-## 7. Arquitetura técnica (nuvem)
-
-Decidido em 2026-12-05: **GitHub → Vercel + Supabase** (substitui o plano de rodar no ZimaCube).
+## 7. Arquitetura técnica (em produção desde 2026-12-05)
 
 ```
- GitHub (código)  ──push──►  Vercel (app + linha de produção)
+ GitHub (código)  ──push──►  Vercel (Next.js — app + API)
                                    │
-                    ┌──────────────┼───────────────────┐
-                    ▼              ▼                   ▼
-             Supabase Postgres  Supabase Storage   Supabase Auth
-             (dados + fila)     (fotos, vídeos)    (login)
-                                   ▲
-                    IAs na nuvem: Claude · fal.ai · ElevenLabs
+                    ┌──────────────┼─────────────────────────┐
+                    ▼              ▼                         ▼
+             Supabase Postgres  fotos (upload Vercel)   Supabase Auth
+             (dados + fila)     ficam no RAID do Zima    (login)
+
+ ZimaCube (RAID) ── produtor (Node.js, serviço systemd)
+   · lê a fila do Postgres
+   · chama Claude · fal.ai · ElevenLabs
+   · grava resultado em /Agente_Publicidade_Arquivos/<id>/
+   · serve os arquivos via HTTP (porta 8787) + túnel trycloudflare
+   · batimento a cada 30s (produtor_visto_em no Postgres)
 ```
 
 | Peça | Serviço | Detalhe |
 |---|---|---|
-| Código | **GitHub** (repositório privado) | Cada push publica uma nova versão automaticamente |
-| App e servidor | **Vercel** (Next.js) | Endereço https, funciona em qualquer lugar |
-| Banco de dados | **Supabase Postgres** (projeto "Agente Publicidade", Tóquio) | Acessado só pelo servidor, via Drizzle; RLS ligado sem políticas bloqueia acesso público |
-| Arquivos | **Supabase Storage** | Fotos originais, imagens e vídeos gerados |
-| Login | **Supabase Auth** | Um usuário (você) |
-| Linha de produção | Funções da Vercel em etapas (fila no Postgres) | Cada etapa é curta: as IAs trabalham na nuvem delas e avisam quando terminam |
-| Montagem de imagens | Templates renderizados na Vercel | Sem servidor próprio |
-| Montagem de vídeos | **A decidir na Fase 3**: serviço na nuvem (Creatomate/Shotstack/Remotion Lambda) ou ZimaCube como "montador" | A Vercel não serve para render longo de vídeo |
+| Código | **GitHub** (repositório privado) | Cada push publica na Vercel automaticamente |
+| App / API | **Vercel** (Next.js, Tóquio) | Endereço https; funciona em qualquer lugar; mobile-first |
+| Banco de dados | **Supabase Postgres** (projeto hrxmlvajlftrzwqipkcp, Tóquio) | Drizzle ORM; RLS sem políticas (bloqueio total ao público) |
+| Login | **Supabase Auth** | Um usuário (você); sessão longa |
+| Produtor | **ZimaCube** (`apps/produtor`, serviço systemd `agente-produtor`) | Inicia após `DATA-raid.mount`; reinicia em falha; log em `produtor.log` |
+| Arquivos gerados | **RAID do ZimaCube** (`/DATA/.../Agente_Publicidade_Arquivos/`) | Servidos via HTTP local + túnel público trycloudflare |
+| Cartazes (imagem) | **fal.ai** – Nano Banana 2.1 (google/nano-banana-2.1/edit) | Deep blue + neon, letras GPT; confere e refaz sozinho se errar |
+| Vídeos | **fal.ai** – Kling (anima o cartaz da IA) | Sem sobreposição de texto por código; custo ~US$ 0,15/s |
+| Textos / análise | **Anthropic** (Haiku nas tarefas simples, Sonnet na criação) | —  |
 
-**Custos fixos estimados**: Supabase US$ 10/mês (projeto) · Vercel Pro ~US$ 20/mês se for uso comercial · mais o consumo das IAs.
+**Custo real de um pacote de teste** (MacBook, 2026-12-06): ~US$ 3,50 total; vídeos ~US$ 2,70, pesquisa ~US$ 0,40.
 
-**Tempo estimado de um pacote completo**: ordem de 10 a 30 minutos (os vídeos são a parte mais demorada). Por isso a notificação no celular.
+**Tempo de um pacote completo**: ~10–15 min (os vídeos são a parte mais demorada).
 
 ## 8. Acesso pelo celular
 
@@ -158,19 +162,25 @@ Decidido em 2026-12-05: **GitHub → Vercel + Supabase** (substitui o plano de r
 ```
 Agente_Publicidade/
 ├── apps/
-│   └── web/                 # interface (Next.js, PWA) + backend + etapas da produção
+│   ├── web/                 # Next.js (Vercel): tela inicial, /pacotes/[id], API routes
+│   └── produtor/            # Node.js (ZimaCube): linha de produção, servidor de arquivos, túnel
+│       ├── src/
+│       │   ├── index.ts     # entry point: servidor + túnel + batimento + fila
+│       │   ├── producao.ts  # orquestra as etapas (análise → cartazes → vídeos → textos)
+│       │   ├── agentes.ts   # Claude: analista, pesquisador, criador
+│       │   ├── cartazes.ts  # fal.ai Nano Banana 2.1: post, story, panfleto
+│       │   ├── video.ts     # fal.ai Kling + ffmpeg: animação e montagem
+│       │   ├── artes.ts     # Satori/Sharp: quadros e camadas (fallback sem IA)
+│       │   ├── imagens.ts   # Sharp + fal.ai: recorte, fundo branco/cinza
+│       │   ├── servidor.ts  # HTTP para servir /pacotes/<id>/* do RAID
+│       │   ├── tunel.ts     # trycloudflare: endereço público
+│       │   ├── banco.ts     # Drizzle + Supabase Postgres
+│       │   └── config.ts    # variáveis de ambiente
+│       ├── fontes/          # NotoSansJP, DelaGothicOne
+│       └── referencias/     # tipografia-post.jpg, tipografia-panfleto.jpg (enviadas ao Nano Banana)
 ├── packages/
-│   ├── db/                  # schema Postgres (Drizzle) + migrações
-│   ├── pipeline/            # orquestra as etapas: análise → ... → entrega
-│   ├── agents/              # Analista, Estrategista, Redator, Diretor de Arte, Produtor, Revisor
-│   ├── generators/          # conectores: Claude, fal.ai, ElevenLabs, transcrição
-│   ├── renderers/
-│   │   ├── social/          # templates feed, stories, carrossel
-│   │   ├── video/           # templates Reels/TikTok
-│   │   ├── print/           # (fase futura) panfletos
-│   │   └── tv/              # (fase futura) vídeo para TV
-│   ├── specs/               # tamanhos e regras de cada rede
-│   └── shared/              # tipos e utilitários
+│   └── db/                  # schema Postgres (Drizzle) + migrações
+├── agente-produtor.service  # unit systemd (instalar em /etc/systemd/system/)
 └── ESTRUTURA.md
 ```
 
@@ -204,9 +214,9 @@ Objetivo: enviar um produto pelo celular e receber estratégia, legendas, hashta
 | **1. Login** ✅ | Supabase Auth, um usuário, sessão longa | Entrar pelo celular |
 | **2. Marcas** ✅ | Cadastro: nome, logo, cores, fontes, tom de voz, contato | Cadastrar a primeira marca |
 | **3. Envio do produto** ✅ | Tela de fotos (câmera/galeria) + descrição + oferta + contato | Enviar um produto real |
-| **4. Linha de produção** | Etapas em segundo plano na Vercel + fila no Postgres + tela de andamento | Ver as etapas avançando |
-| **5. Agentes de texto** | Analista (lê as fotos) → Estrategista (3 ângulos) → Redator (textos por rede) → Revisor | Conferir a qualidade dos textos |
-| **6. Tela do pacote** | Textos organizados por rede, botão "copiar", refazer com comentário, custo do pacote | Copiar uma legenda e colar no Instagram |
+| **4. Linha de produção** ✅ | Fila no Postgres; produtor no ZimaCube; tela com etapas em tempo real | Ver as etapas avançando |
+| **5. Agentes de texto** ✅ | Analista → Pesquisador → Criador (Claude Sonnet); avisos automáticos | Conferir a qualidade dos textos |
+| **6. Tela do pacote** ✅ | Post/story/vídeo/panfleto/site; baixar tudo (ZIP); botão copiar legenda | Copiar uma legenda e colar no Instagram |
 | **7. App no celular** | PWA instalável, notificações de pacote pronto | Usar fora de casa |
 
 **Você precisa providenciar:** uma chave da API da Anthropic (console.anthropic.com), com crédito. As chaves do fal.ai e ElevenLabs só entram nas Fases 2 e 3.

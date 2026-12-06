@@ -180,6 +180,31 @@ async function etapaCartazes(ctx: Contexto, analise: Analise, c: Criacao) {
   });
 }
 
+/**
+ * Tenta carregar o cartaz da IA para um formato de vídeo.
+ * - vertical (9:16): usa o story; já está no tamanho certo.
+ * - tv (16:9): usa o post, centralizado em fundo azul escuro (mesmo tom do cartaz).
+ * Devolve null se o arquivo ainda não existir (cartaz falhou ou não foi gerado).
+ */
+async function quadroDoCartaz(pacoteId: string, formato: Formato): Promise<Buffer | null> {
+  const sharp = (await import("sharp")).default;
+  const BG = { r: 10, g: 26, b: 107, alpha: 255 } as const;
+  if (formato === "vertical") {
+    try {
+      const img = await lerArquivo(pacoteId, "instagram-facebook/story-9x16.png");
+      return sharp(img).jpeg({ quality: 93 }).toBuffer();
+    } catch { return null; }
+  }
+  // tv: post 4:5 centralizado em 1920×1080 azul escuro
+  try {
+    const img = await lerArquivo(pacoteId, "instagram-facebook/post-4x5.png");
+    return sharp(img)
+      .resize(1920, 1080, { fit: "contain", background: BG })
+      .jpeg({ quality: 93 })
+      .toBuffer();
+  } catch { return null; }
+}
+
 async function etapaVideos(ctx: Contexto, c: Criacao, recortePrincipal: string | null) {
   return registrar(ctx, "videos", async () => {
     const sharp = (await import("sharp")).default;
@@ -194,14 +219,17 @@ async function etapaVideos(ctx: Contexto, c: Criacao, recortePrincipal: string |
     const pedidos = await Promise.all(
       (Object.keys(FORMATOS) as Formato[]).map(async (formato) => {
         const { largura, altura, segundos } = FORMATOS[formato];
-        const quadro = await gerarQuadro(produto, largura, altura);
+        // Prefere animar o cartaz da IA; recai no produto em fundo creme se não tiver.
+        const cartaz = await quadroDoCartaz(ctx.pacoteId, formato);
+        const usouCartaz = !!cartaz;
+        const quadro = cartaz ?? await gerarQuadro(produto, largura, altura);
         const arqQuadro = await gravar(ctx.pacoteId, `trabalho/quadro-${formato}.jpg`, quadro);
         try {
           const requestId = await comRepeticao(() => enviarVideo(quadro, c.video.movimento_em_ingles, segundos), 2);
-          return { formato, arqQuadro, requestId };
+          return { formato, arqQuadro, requestId, usouCartaz };
         } catch (e) {
           if (e instanceof ChaveFaltando) throw e;
-          return { formato, arqQuadro, requestId: null };
+          return { formato, arqQuadro, requestId: null, usouCartaz };
         }
       }),
     );
@@ -226,7 +254,10 @@ async function etapaVideos(ctx: Contexto, c: Criacao, recortePrincipal: string |
         }
       }
       if (!animadoPorIA) await videoSemIA({ quadro: p.arqQuadro, saida: bruto, formato: p.formato });
-      const camada = await gravar(ctx.pacoteId, `trabalho/camada-${p.formato}.png`, await gerarSobreposicao(c, largura, altura));
+      // Sem cartaz da IA: sobrepõe a camada de texto por código (fallback).
+      const camada = p.usouCartaz
+        ? undefined
+        : await gravar(ctx.pacoteId, `trabalho/camada-${p.formato}.png`, await gerarSobreposicao(c, largura, altura));
       const saida = caminhoNoPacote(ctx.pacoteId, destino[p.formato]);
       await montarVideo({ bruto, camada, saida, formato: p.formato });
       await capa(saida, saida.replace(/\.mp4$/, "-capa.jpg"));
