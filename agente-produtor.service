@@ -1,0 +1,20 @@
+[Unit]
+Description=Agente Publicidade – Produtor
+After=network-online.target DATA-raid.mount
+Requires=DATA-raid.mount
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sandro
+Group=samba
+WorkingDirectory=/DATA/raid/Servidor/HDD8_Pasta_Sincrozinada_Projetos/Agente_Publicidade/apps/produtor
+Environment=PATH=/DATA/raid/Servidor/HDD8_Pasta_Sincrozinada_Projetos/.nvm/versions/node/v22.23.5/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/DATA/raid/Servidor/HDD8_Pasta_Sincrozinada_Projetos/Agente_Publicidade/node_modules/.bin/tsx src/index.ts
+Restart=on-failure
+RestartSec=30
+StandardOutput=append:/DATA/raid/Servidor/HDD8_Pasta_Sincrozinada_Projetos/Agente_Publicidade_Arquivos/produtor.log
+StandardError=append:/DATA/raid/Servidor/HDD8_Pasta_Sincrozinada_Projetos/Agente_Publicidade_Arquivos/produtor.log
+
+[Install]
+WantedBy=multi-user.target
